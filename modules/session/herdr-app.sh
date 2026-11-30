@@ -34,13 +34,22 @@ _app_read() { hc read --lines "$READ_LINES" "$1" 2>/dev/null || true; }
 
 _app_rand() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
-# _app_id <id>: the window's id of a space or tab of MACHINE.
-_app_id() { echo "${MACHINE:+$MACHINE/}$1"; }
+# _app_id <id> [<address>]: the window's id of a space or tab of the
+# terminal at <address> (default: one on MACHINE).
+_app_id() {
+  local m="$MACHINE"
+  [[ $# -lt 2 ]] || { m=""; [[ "$2" != */* ]] || m="${2%%/*}"; }
+  echo "${m:+$m/}$1"
+}
 
 # _app_window: true when herdr-app runs here.
 _app_window() { command -v herdr-app >/dev/null; }
 
 # jq filter: the terminals of MACHINE (local addresses have no machine/).
+# Only the team's space is chosen per machine. Every lookup by label sees
+# all machines this core sees, so a team on two machines keeps its roster
+# and a label stays unique across them. (An agent on the VM sees only the
+# VM's core: keep a team on one machine.)
 _APP_ON='select(if $m == "" then (.address | contains("/") | not) else (.address | startswith($m + "/")) end)'
 
 # _app_get <t> <key>: the value of one label of terminal <t>, or nothing.
@@ -51,20 +60,20 @@ _app_get() {
 # _app_live <label>: the live terminal with hk3.label=<label>, or nothing.
 _app_live() {
   hc ls --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r --arg m "$MACHINE" "first(.terminals[]? | $_APP_ON | .address) // empty" 2>/dev/null || true
+    jq -r 'first(.terminals[]?.address) // empty' 2>/dev/null || true
 }
 
 # _app_term <label>: the live terminal with the label, else the last finished
 # one (its output stays readable).
 _app_term() {
   hc ls --all --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r --arg m "$MACHINE" "[.terminals[]? | $_APP_ON] | ((map(select(.state == \"live\")) | first) // last) | .address // empty" 2>/dev/null || true
+    jq -r '[.terminals[]?] | ((map(select(.state == "live")) | first) // last) | .address // empty' 2>/dev/null || true
 }
 
 # _app_finished <label>: every finished terminal with the label.
 _app_finished() {
   hc ls --all --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r --arg m "$MACHINE" ".terminals[]? | $_APP_ON | select(.state != \"live\") | .address" 2>/dev/null || true
+    jq -r '.terminals[]? | select(.state != "live") | .address' 2>/dev/null || true
 }
 
 # _app_ended <t> <seconds>: wait until terminal <t> is no longer live.
@@ -109,11 +118,11 @@ ensure_server() {
     echo "hk3: note: herdr-app is not on this machine; the agent starts in its team's space, and its tab shows a number, not its label" >&2
 }
 
-# tab_labels: the hk3.label of every live terminal on MACHINE (hc ls shows
-# no labels, so each terminal is read).
+# tab_labels: the hk3.label of every live terminal (hc ls shows no labels,
+# so each terminal is read).
 tab_labels() {
   local t
-  for t in $(hc ls --json 2>/dev/null | jq -r --arg m "$MACHINE" ".terminals[]? | $_APP_ON | .address" 2>/dev/null); do
+  for t in $(hc ls --json 2>/dev/null | jq -r '.terminals[]?.address' 2>/dev/null); do
     _app_get "$t" hk3.label
   done | grep -v '^$' || true
 }
@@ -204,7 +213,7 @@ close_tab() {
   t="$(_app_live "$1")"
   [[ -n "$t" ]] || return 0
   tab="$(_app_get "$t" herdr.tab)"
-  [[ -n "$tab" ]] && _app_window && _app_do tab.close --id "$(_app_id "$tab")" --confirmed true 2>/dev/null && _app_ended "$t" 2 && return 0
+  [[ -n "$tab" ]] && _app_window && _app_do tab.close --id "$(_app_id "$tab" "$t")" --confirmed true 2>/dev/null && _app_ended "$t" 2 && return 0
   hc kill "$t" >/dev/null 2>&1 || true
   _app_ended "$t" 2 || { echo "hk3: hc kill $t: still running" >&2; return 1; }
 }

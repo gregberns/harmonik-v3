@@ -207,6 +207,28 @@ Each ticket gets a review by a separate subagent before its commit.
 - Known, not changed (test review): the start lock is per machine for the
   app backend and waits 10 s, so many parallel starts can time out; a Ctrl-C
   during `hc run --bg` can leave one test terminal behind.
+- Ticket 6 (done 2026-11-30): `HK3_HERDR_MACHINE=<m>` runs app agents with
+  `hc run --on <m>` under `bash -lc` (the machine's PATH). Spike
+  (`evidence/vm-spike*.log`): addresses `vm/tN`; the app shows that machine's
+  spaces and tabs as `vm/<label id>`; `~/dev` is mounted on the VM at the same
+  path; the VM has no `herdr-app`. Each launched agent gets
+  `HK3_HERDR_MACHINE` empty (its machine is local to it). Without `herdr-app`
+  (an agent's hk3 on the VM) members still start in the team's space; only the
+  window names are skipped. Only the choice of the team's space is per
+  machine; lookups by label see every machine the core sees. Reviewed by a
+  subagent; fixed: a per-machine `tab_labels` made a team on two machines drop
+  a live agent from its roster; the tests' herdr session is now per run.
+  `tests/vm-app.sh` (real Claude; red first, `evidence/vm-app-run1-red.log`):
+  16 pass (`evidence/vm-app-run3.log`). Regression after it: session 63,
+  crew 30, terminal 15 (`evidence/*-run-vm3.log`).
+- Known, not changed (VM review): an agent on the VM sees only the VM's core,
+  so keep a team on one machine (a VM member's `crew stop --all` would take a
+  Mac lead off the roster). The start lock is per machine, so a Mac start and
+  a VM start into one team are not serialized. On the VM a plain `hk3` is the
+  main checkout until this branch merges.
+- Ticket 7 (done 2026-11-30): `docs/testing.md` (the app scripts),
+  `docs/configuration.md` (`HK3_HERDR_MACHINE`), `docs/architecture.md`,
+  `README.md`.
 - Merge note: the main checkout has an uncommitted change (not this work)
   that waits for the shell prompt before the typed launch (`PROMPT_WAIT`). On
   this branch the typed launch is in `herdr.sh` `open_agent`; that wait goes

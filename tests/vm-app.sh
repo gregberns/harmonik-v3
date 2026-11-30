@@ -63,13 +63,22 @@ check "... in a's space" test -n "$tb" -a "$(lab "$tb" herdr.space)" = "$sp"
 check "the app shows b's tab in that space" \
   wait_for 5 'app_space "$M/$sp" | jq -e ".tabs | length == 2" >/dev/null'
 
+# Lookups by label see every machine: with no machine set, the Mac lists
+# and stops a member on the VM.
+check "session tabs with no machine set lists b" \
+  bash -c 'HK3_HERDR_MACHINE= hk3 session tabs | grep -qx "$1"' _ "$TL--b"
+out="$(HK3_HERDR_MACHINE= hk3 session stop "$TL--b" 2>&1)"; rc=$?
+echo "$out" | sed 's/^/  stop b| /'
+check "session stop b with no machine set exits 0 and ends it" \
+  eval 'test $rc -eq 0 && [[ "$out" == *"stopped $TL--b"* ]] && wait_for 10 "test -z \"\$(live $TL--b)\""'
+
 out="$(hk3 crew stop --all --team "$T" 2>&1)"; rc=$?
 echo "$out" | sed 's/^/  stop| /'
 check "crew stop --all from the Mac exits 0" test $rc -eq 0
 check "... through /exit" bash -c '! grep -q "still open after /exit" <<<"$1"' _ "$out"
 check "... both gone, no finished terminal left" \
-  wait_for 10 'test -z "$(hc ls --all --json --label "hk3.team=$TL" | jq -r ".terminals[]?.address")"'
-check "... space gone" wait_for 10 'test -z "$(app_space "$M/$sp")"'
+  wait_for 10 'x="$(hc ls --all --json --label "hk3.team=$TL")" && test -z "$(jq -r ".terminals[]?.address" <<<"$x")"'
+check "... space gone" wait_for 10 'herdr-app ls >/dev/null && test -z "$(app_space "$M/$sp")"'
 check "... roster deleted" test ! -e "$PROJ/.harmonik-v3/teams/$T.yaml"
 echo "passed $pass, failed $fail"
 [[ $fail -eq 0 ]]
