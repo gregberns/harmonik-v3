@@ -32,6 +32,9 @@ was ended and removed afterwards. Result: go, with a change to the design
    hello` and `hc send <t> /exit` delivered the lines, and `/exit` ended the fake.
 8. `herdr-app do tab.close --id <tab> --confirmed true` returns `{"ok": true}`,
    ends the tab's terminal, and closes the space when it was the last tab.
+9. `hc run` gives the program the core's environment, not the caller's: a
+   variable exported by the caller is missing, and PATH is the core's. Every
+   `hc` terminal has `HC_TERMINAL_ID=<address>` and `HC_SCOPE`.
 
 ## Not measured
 

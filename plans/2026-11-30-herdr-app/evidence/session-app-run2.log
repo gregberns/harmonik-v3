@@ -1,0 +1,65 @@
+run 17f6, labels hk3t-zz17f6...
+PASS unknown backend value is refused
+PASS only modules/session/herdr-app.sh calls hc or herdr-app
+PASS start --team zz17f6a --name builder exits 0
+PASS start reports the label
+PASS builder has a live terminal
+PASS space is named hk3t-zz17f6a
+PASS tab is named hk3t-zz17f6a--builder
+PASS agent cwd is the project
+PASS agent has HK3_TEAM=zz17f6a
+PASS agent has HARMONIK_AGENT=hk3t-zz17f6a--builder
+PASS agent has HK3_AGENT_ID=hk3t-zz17f6a--builder
+PASS agent gets KEEPER_RESTART_TOKEN_COUNT=777
+PASS agent has no leaked value
+PASS second member starts
+PASS second member joins space hk3t-zz17f6a
+PASS second member has its own tab
+PASS solo start gets its own space hk3t-zz17f6b
+PASS a repeated label is refused
+PASS the refused start made no second terminal
+PASS --prompt with shell characters reaches claude verbatim
+PASS --prompt over 1024 bytes reaches claude
+PASS a valid --role starts
+PASS claude crash: start exits 1 with launch failed
+PASS claude crash: the error shows the agent's output
+PASS claude crash: no terminal is left
+PASS claude exits at once: start exits 1
+PASS claude exits at once: no terminal is left
+PASS unknown role: start exits 1 with launch failed
+PASS unknown role: no terminal is left
+PASS session tabs lists the prefixed labels only
+PASS a renamed tab is still listed by its label
+PASS stop of a label without the prefix exits 1
+PASS ... and leaves that terminal live
+PASS stop of an unknown label exits 0 with a notice
+PASS without a prefix session commands are refused
+PASS stop tester (renamed tab) exits 0
+PASS stop sends ctrl+c then /exit
+PASS tester's terminal is gone
+PASS ... and stop leaves no finished terminal
+PASS space hk3t-zz17f6a stays while builder runs
+PASS a stopped label starts again
+PASS ... and the space keeps the name set by hand
+PASS stop of a dialog member sends the extra Enter
+PASS dialog member is gone
+PASS stop of a stuck member waits the grace period
+PASS ... says so
+PASS ... and closes it
+PASS the last stop closes space hk3t-zz17f6a
+PASS a start while the team's last member stops succeeds
+PASS ... in a space named hk3t-zz17f6r
+PASS four starts at once all run
+PASS ... in one space
+PASS label-here outside the app does nothing and exits 0
+PASS label-here in the app exits 0
+PASS label-here sets hk3.label
+PASS label-here names the tab
+PASS label-here names the space of its only tab
+PASS session tabs lists the labelled terminal
+PASS label-here in a second tab names the tab
+PASS ... and keeps the space name
+PASS hk3 new agent in the app labels its terminal
+PASS ... and names its space
+NOTE not checked here: a failed tab or space rename (only a warning).
+passed 63, failed 0

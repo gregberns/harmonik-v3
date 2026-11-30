@@ -12,12 +12,21 @@
 #   ensure_server [<command prefix>...]   start the server if it is not running
 #   tab_labels                            every tab label, one per line
 #   tab_exists <label>
-#   open_tab <workspace label> <label> <cwd>
+#   open_agent <team label> <label> <cwd> <argv...>
+#                                         a new tab in the team's workspace
+#                                         that runs argv and closes when it
+#                                         exits 0
 #   type_line <label> <text>              type text, then Enter
 #   send_keys <label> <key>...            keys such as ctrl+c, enter
 #   wait_output <label> <regex> <seconds> print the first output line matching
 #   close_tab <label>
+#   forget_tab <label>                    drop what is left of a closed tab
+#   gone_output <label>                   what is left of an agent whose tab
+#                                         closed, as text after "; "
 #   view_hint                             how the operator views the tabs
+#   where_text                            "herdr session <name>", for messages
+#   team_word                             what a team is called here
+#   lock_name                             one start lock per name
 #   label_here <label> <workspace label>  name the tab this process runs in
 #
 # Requires herdr and jq.
@@ -48,9 +57,14 @@ _herdr_running() {
 ensure_server() {
   command -v herdr >/dev/null || die "herdr not found on PATH"
   _herdr_running && return 0
-  (cd "$HOME" && "$@" nohup herdr --session "$HK3_HERDR_SESSION" server </dev/null >/dev/null 2>&1 &)
-  local i
-  for i in $(seq 1 50); do
+  # An hc terminal's own variables must not reach the panes: their agents
+  # would act on that terminal (label-here, the backend choice).
+  local v hc_unset=()
+  for v in $(compgen -e | grep '^HC_' || true); do hc_unset+=(-u "$v"); done
+  # The whole background group gets /dev/null: a shell left holding the
+  # caller's output would keep a $(hk3 session start) from returning.
+  ( (cd "$HOME" && "$@" env ${hc_unset[@]+"${hc_unset[@]}"} nohup herdr --session "$HK3_HERDR_SESSION" server) </dev/null >/dev/null 2>&1 &)
+  for v in $(seq 1 50); do
     _herdr_running && return 0
     sleep 0.2
   done
@@ -102,6 +116,27 @@ open_tab() {
   _herdr_call tab rename "$tab" "$2" >/dev/null
 }
 
+# quote <word>: <word> in single quotes, for any POSIX-like shell.
+quote() {
+  local rest="$1" out=""
+  while [[ "$rest" == *"'"* ]]; do
+    out+="${rest%%"'"*}'\\''"
+    rest="${rest#*"'"}"
+  done
+  printf "'%s'" "$out$rest"
+}
+
+# open_agent <workspace label> <label> <cwd> <argv...>: open the tab and
+# type the argv into its shell, with && exit so the tab closes when the
+# program exits normally.
+open_agent() {
+  local ws="$1" label="$2" cwd="$3" cmd="" word
+  shift 3
+  open_tab "$ws" "$label" "$cwd" || return 1
+  for word in "$@"; do cmd+="${cmd:+ }$(quote "$word")"; done
+  type_line "$label" "$cmd && exit"
+}
+
 type_line() {
   local pane
   pane="$(_herdr_pane_id "$1")" || return 1
@@ -143,6 +178,13 @@ close_tab() {
 view_hint() {
   echo "herdr session attach $HK3_HERDR_SESSION"
 }
+
+# gone_output, forget_tab: herdr keeps nothing of a closed tab.
+gone_output() { :; }
+forget_tab() { :; }
+where_text() { echo "herdr session $HK3_HERDR_SESSION"; }
+team_word() { echo workspace; }
+lock_name() { echo "$HK3_HERDR_SESSION"; }
 
 # label_here <label> <workspace label>: name the tab this process runs in,
 # and its workspace too when that tab is the workspace's only one (a shared

@@ -30,9 +30,14 @@ Requested by the operator through the conductor on 2026-11-30.
 give the same operations (the list at the top of `herdr.sh`). An unknown value
 stops with an error.
 
-Default: `terminal`, so nothing changes until a project or the operator sets
-`app` in `.harmonik-v3/config.env`. Both backends stay first-class (decision
-log, below).
+When `HK3_HERDR_BACKEND` is not set, hk3 uses the Herdr the caller runs in:
+`terminal` in a terminal-Herdr pane (`HERDR_ENV=1`, checked first, because
+herdr can run inside an app terminal), `app` in a desktop-app terminal
+(`HC_TERMINAL_ID`), else `terminal`. So the members that a team lead starts
+join the lead's own Herdr, and a plain shell still gets the terminal Herdr.
+A detected value is not exported, so the launch does not pass it on.
+`label-here` always acts on the caller's own Herdr. Both backends stay
+first-class (decision log, below).
 
 ### The map
 
@@ -65,13 +70,26 @@ as in the terminal Herdr. So start uses `hc run`:
    --label hk3.label=<label> --label hk3.team=<team label>
    -- /bin/bash -c <launch script> …` (the launch argv of today, without `&& exit`).
 3. `herdr-app do tab.rename` to the label, and `space.rename` to the team label
-   for a new space. A failed rename is a warning: the agent still runs.
+   for a space the window did not show before the start. A space the window
+   shows keeps its name, also one the operator renamed. A failed rename is a
+   warning: the agent still runs.
 4. Wait for the launch line by polling `hc read`. On `launch failed`, or when
    the terminal finished, print its last lines in the error and `hc rm` it. The
    tab is already gone, unlike in the terminal Herdr, so the error goes to the
    caller instead.
 
+`hc run` passes the core's environment, not the caller's (spike fact 9). The
+launch argv therefore carries every setting the terminal backend passes
+(`HK3_*`, `KEEPER_*` except the per-agent list) and also the caller's `PATH`,
+so the agent finds the same `claude` as the caller. The scrub list still runs
+inside the launch.
+
 There is no typed line, so the 1024-byte limit (`PROMPT_WAIT`) does not apply.
+
+The agent gets the core's environment plus the caller's `PATH` and the hk3
+settings. Other caller variables (for example `CLAUDE_CONFIG_DIR`) do not
+reach it; the terminal Herdr passes the caller's environment at server
+start. No hk3 setting needs one today.
 
 The `--machine` choice: a project's `config.env` can set `HK3_HERDR_MACHINE`
 (for example `vm`). Then `hc run --on vm`, terminal addresses `vm/tN`, and the
@@ -84,6 +102,9 @@ The same steps as today: `hc keys ctrl+c`, `hc send /exit`, an extra Enter
 after 2 s, then `herdr-app do tab.close --confirmed true` after 5 s. The tab
 closes by itself when Claude exits, as in the terminal Herdr.
 
+A stop removes the finished terminal (`hc rm`), so `hc ls --all` keeps no
+record of a stopped agent.
+
 ### Tabs
 
 `hc ls --label` lists terminals with the label key. `session tabs` prints the
@@ -94,7 +115,8 @@ label (made by hand) is not listed, as today.
 
 `hc wait --output` matches plain text, not a regex, and only output printed
 after the wait started. start needs a regex over output that may already be
-there. So the app backend polls `hc read <t>` every 0.25 s and matches the
+there. So the app backend polls `hc read --lines 2000 <t>` (the screen only,
+without `--lines`, can lose the launch line under Claude's screen) every 0.25 s and matches the
 regex line by line, until the timeout. `hc read` also reads a finished
 terminal (spike fact 5).
 
@@ -154,6 +176,26 @@ Each ticket gets a review by a separate subagent before its commit.
   touches nothing else there.
 - The terminal backend checks in `docs/testing.md` run again after ticket 3,
   to prove it still works.
+
+## Progress
+
+- Ticket 2 (2026-11-30): `tests/session-app.sh`, reviewed by a subagent. It
+  makes every name unique per run and touches only terminals it made.
+- Tickets 3 and 4 (2026-11-30): the backend switch, `herdr-app.sh`, and the
+  router runs `label-here` in an app terminal too. Reviewed by a subagent;
+  findings fixed (label-here inside herdr-in-app, `hc read --lines`, no
+  export of a detected backend, space names kept, finished terminals
+  removed). `tests/session-app.sh`: 63 pass (`evidence/session-app-run2.log`).
+- Terminal backend regression: `evidence/terminal-smoke.sh`, 15 pass
+  (`evidence/terminal-smoke-run.log`). It found an older bug, fixed:
+  `ensure_server` left a shell that held the caller's output pipe, so
+  `out="$(hk3 session start ...)"` never returned when it started the server.
+- Merge note: the main checkout has an uncommitted change (not this work)
+  that waits for the shell prompt before the typed launch (`PROMPT_WAIT`). On
+  this branch the typed launch is in `herdr.sh` `open_agent`; that wait goes
+  there.
+- Known, not changed: the typed launch now quotes every word, and it is typed
+  while the start lock is held. The same label can run once in each backend.
 
 ## Decision log
 

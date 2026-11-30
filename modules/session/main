@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# session — start and stop hk3 agents in herdr. A team is a herdr workspace
-# labelled with the team label; each agent is a tab labelled with its own
-# label. Every herdr call is in herdr.sh.
+# session — start and stop hk3 agents in Herdr. A team is a workspace (the
+# terminal Herdr) or a space (the Herdr desktop app) named with the team
+# label; each agent is a tab named with its own label. Every call to a
+# backend is in its adapter: herdr.sh (terminal) or herdr-app.sh (app).
 #
 # Usage (through the router, which exports HK3_ROOT and HK3_PROJECT_DIR):
 #   hk3 session start [--team <team>] --name <name> [--role <role>] [--prompt <text>]
@@ -12,8 +13,32 @@ set -euo pipefail
 
 # shellcheck source=lib/hk3.sh
 source "$HK3_ROOT/lib/hk3.sh"
-# shellcheck source=modules/session/herdr.sh
-source "$ROOT/modules/session/herdr.sh"
+
+# caller_backend: the Herdr the caller runs in. The terminal Herdr sets
+# HERDR_ENV in its panes; a desktop-app terminal has HC_TERMINAL_ID. herdr
+# can itself run inside an app terminal, so HERDR_ENV is checked first.
+caller_backend() {
+  if [[ "${HERDR_ENV:-}" == 1 ]]; then echo terminal
+  elif [[ -n "${HC_TERMINAL_ID:-}" ]]; then echo app
+  else echo terminal
+  fi
+}
+# The backend: HK3_HERDR_BACKEND, else the caller's own Herdr, so the agents
+# a team lead starts join the lead's Herdr. label-here always acts on the
+# caller's own Herdr. A detected backend is not exported: launch_argv passes
+# only a value that was set.
+if [[ "${1:-}" == label-here ]]; then
+  BACKEND="$(caller_backend)"
+else
+  BACKEND="${HK3_HERDR_BACKEND:-$(caller_backend)}"
+fi
+case "$BACKEND" in
+  # shellcheck source=modules/session/herdr.sh
+  terminal) source "$ROOT/modules/session/herdr.sh" ;;
+  # shellcheck source=modules/session/herdr-app.sh
+  app) source "$ROOT/modules/session/herdr-app.sh" ;;
+  *) die "HK3_HERDR_BACKEND must be terminal or app, not: $BACKEND" ;;
+esac
 
 usage() {
   cat <<EOF
@@ -21,7 +46,7 @@ Usage: hk3 session <command>
 
 Commands:
   start [--team <team>] --name <name> [--role <role>] [--prompt <text>]
-      Start an hk3 agent in a herdr tab. With --team it joins workspace
+      Start an hk3 agent in a Herdr tab. With --team it joins workspace
       <prefix>-<team> as <prefix>-<team>--<name>; without, it gets its own
       workspace <prefix>-<name>. --prompt is the agent's first prompt (one
       line).
@@ -36,8 +61,9 @@ Commands:
       <workspace label> when the tab is the workspace's only one. hk3 new
       agent runs this itself. Outside herdr it does nothing.
 
-All agents run in herdr session \$HK3_HERDR_SESSION (now $HK3_HERDR_SESSION).
-View them with: $(view_hint)
+Backend: \$HK3_HERDR_BACKEND (now $BACKEND): terminal (the herdr
+terminal app, session \$HK3_HERDR_SESSION) or app (the Herdr desktop app).
+View the agents: $(view_hint)
 EOF
 }
 
@@ -62,24 +88,13 @@ SCRUB_RE='^(CLAUDECODE|CLAUDE_CODE_.*|CLAUDE_PID|CLAUDE_EFFORT|HK3_.*|KEEPER_.*|
 # Settings the launch sets per agent; never passed on from the caller.
 PER_AGENT_RE='^(HK3_AGENT_NAME|HK3_AGENT_ID|HK3_TEAM|HK3_ROLE|HK3_ROOT|KEEPER_ENABLED)$'
 
-# The typed launch runs in the pane's own shell (any shell that knows '...'
-# and &&): bash removes the scrub list, exports the settings given before --,
-# and runs the rest. A failed launch prints a line start waits for.
+# The launch: bash removes the scrub list, exports the settings given before
+# --, and runs the rest. A failed launch prints a line start waits for.
 LAUNCH_SCRIPT='re=$1; shift; for v in $(compgen -e); do [[ $v =~ $re ]] && unset "$v"; done; while [[ $1 != -- ]]; do export "$1"; shift; done; shift; "$@" || { rc=$?; echo "hk3: launch failed (exit $rc)" >&2; exit $rc; }'
 # Output start waits for: the launcher's last line before it runs claude
 # (harmonik-v3 prints "hk3: claude ..."), or the failure line.
 FAIL_RE='^hk3: launch failed \(exit [0-9]+\)'
 LAUNCH_RE='^hk3: (claude |launch failed \(exit [0-9]+\))'
-
-# quote <word>: <word> in single quotes, for any POSIX-like shell.
-quote() {
-  local rest="$1" out=""
-  while [[ "$rest" == *"'"* ]]; do
-    out+="${rest%%"'"*}'\\''"
-    rest="${rest#*"'"}"
-  done
-  printf "'%s'" "$out$rest"
-}
 
 # unset_args: env -u arguments for every scrub-list variable now set.
 unset_args() {
@@ -90,24 +105,22 @@ unset_args() {
   return 0
 }
 
-# launch_command <hk3 args...>: the command typed into a tab: the clean
-# environment, the resolved settings, the hk3 script by absolute path, and
-# && exit so the tab closes when Claude exits normally.
-launch_command() {
-  local cmd name
-  cmd="/bin/bash -c $(quote "$LAUNCH_SCRIPT") hk3-launch $(quote "$SCRUB_RE")"
+# launch_argv <hk3 args...>: the launch, one argument per line: the clean
+# environment, the resolved settings, and the hk3 script by absolute path.
+# The adapter runs it in the new tab.
+launch_argv() {
+  local name
+  printf '%s\n' /bin/bash -c "$LAUNCH_SCRIPT" hk3-launch "$SCRUB_RE"
   for name in $(compgen -e | grep -E '^(HK3|KEEPER)_' | sort); do
     [[ "$name" =~ $PER_AGENT_RE ]] && continue
-    cmd+=" $(quote "$name=${!name}")"
+    printf '%s\n' "$name=${!name}"
   done
-  cmd+=" -- $(quote "$ROOT/harmonik-v3")"
-  for name in "$@"; do cmd+=" $(quote "$name")"; done
-  printf '%s && exit' "$cmd"
+  printf '%s\n' -- "$ROOT/harmonik-v3" "$@"
 }
 
-# lock / unlock: one start at a time per herdr session, across projects and
-# callers (an agent's TMPDIR can differ from the operator's, so not TMPDIR).
-LOCK="/tmp/hk3-$(id -u)-session-$HK3_HERDR_SESSION.lock"
+# lock / unlock: one start at a time per Herdr (lock_name), across projects
+# and callers (an agent's TMPDIR can differ from the operator's, so not TMPDIR).
+LOCK="/tmp/hk3-$(id -u)-session-$(lock_name).lock"
 lock() {
   local i
   for i in $(seq 1 100); do
@@ -136,7 +149,8 @@ cmd_start() {
     esac
   done
   [[ -n "$name" ]] || die "session start needs --name <name>"
-  # The launch is typed as one line; a line break would submit it early.
+  # A line break would submit a typed launch early, and launch_argv keeps
+  # one argument per line.
   [[ "$prompt" != *[$'\n\r']* ]] || die "--prompt must be one line"
   check_part --name "$name"
   local args=(new agent claude) label team_label
@@ -159,24 +173,29 @@ cmd_start() {
   # create the team's workspace.
   lock
   tab_exists "$label" &&
-    die "$label already has a tab in herdr session $HK3_HERDR_SESSION (stop it first: hk3 session stop $label)"
-  open_tab "$team_label" "$label" "$PROJECT_DIR" || die "could not open a tab for $label"
+    die "$label already has a tab in $(where_text) (stop it first: hk3 session stop $label)"
+  local argv=() line
+  while IFS= read -r line; do argv+=("$line"); done < <(launch_argv "${args[@]}")
+  open_agent "$team_label" "$label" "$PROJECT_DIR" "${argv[@]}" ||
+    die "could not start $label in a new tab"
   unlock
-  type_line "$label" "$(launch_command "${args[@]}")" || die "could not type the launch into $label"
 
-  local line
+  # gone_output: what an adapter keeps of an agent whose tab already closed.
   if ! line="$(wait_output "$label" "$LAUNCH_RE" "$LAUNCH_WAIT")"; then
-    tab_exists "$label" || die "$label: its tab closed right after the launch"
+    tab_exists "$label" || die "$label: its tab closed right after the launch$(gone_output "$label")"
     die "$label: no launch output within ${LAUNCH_WAIT}s; see its tab ($(view_hint))"
   fi
   if [[ "$line" != *"launch failed"* ]]; then
     # claude itself can fail right after the launcher's last line.
     line="$(wait_output "$label" "$FAIL_RE" "$SETTLE")" || line=""
-    tab_exists "$label" || die "$label: its tab closed right after the launch"
+    tab_exists "$label" || die "$label: its tab closed right after the launch$(gone_output "$label")"
   fi
-  [[ -z "$line" ]] ||
-    die "$label: ${line#hk3: }; its tab stays open with the error ($(view_hint))"
-  echo "hk3: started $label in herdr session $HK3_HERDR_SESSION, workspace $team_label"
+  if [[ -n "$line" ]]; then
+    tab_exists "$label" &&
+      die "$label: ${line#hk3: }; its tab stays open with the error ($(view_hint))"
+    die "$label: ${line#hk3: }; its tab closed$(gone_output "$label")"
+  fi
+  echo "hk3: started $label in $(where_text), $(team_word) $team_label"
 }
 
 # wait_closed <label> <seconds>: wait until the tab is gone.
@@ -195,7 +214,7 @@ cmd_stop() {
   [[ "$label" == "$HK3_PROJECT_PREFIX"-* ]] ||
     die "$label does not have the project prefix $HK3_PROJECT_PREFIX; hk3 stops only its own tabs"
   if ! tab_exists "$label"; then
-    echo "hk3: no tab $label in herdr session $HK3_HERDR_SESSION; nothing to stop" >&2
+    echo "hk3: no tab $label in $(where_text); nothing to stop" >&2
     return 0
   fi
   # ctrl+c clears a draft of any length and interrupts a running turn; then
@@ -210,6 +229,7 @@ cmd_stop() {
       close_tab "$label" || die "could not close the tab of $label"
     fi
   fi
+  forget_tab "$label"
   echo "hk3: stopped $label"
 }
 

@@ -277,10 +277,14 @@ out="$(hk3 session stop "$A--tester" 2>&1)"; rc=$?
 check "stop tester (renamed tab) exits 0" test $rc -eq 0
 check "stop sends ctrl+c then /exit" test "$(keys "$A--tester" | tr '\n' ' ')" = "ctrl+c /exit "
 check "tester's terminal is gone" wait_gone "$A--tester" 3
+check "... and stop leaves no finished terminal" test -z "$(any_term "$A--tester")"
 check "space $A stays while builder runs" space_exists "$sp_a"
 
+# The operator names the team's space by hand: a new member keeps that name.
+herdr-app do space.rename --id "$sp_a" --name "$A-by-hand" >/dev/null 2>&1
 out="$(hk3 session start --team "${Z}a" --name tester 2>&1)"; rc=$?
 check "a stopped label starts again" test $rc -eq 0 -a -n "$(live "$A--tester")"
+check "... and the space keeps the name set by hand" test "$(space_name "$sp_a")" = "$A-by-hand"
 hk3 session stop "$A--tester" >/dev/null 2>&1
 
 out="$(hk3 session start --team "${Z}a" --name dialog 2>&1)" &&
