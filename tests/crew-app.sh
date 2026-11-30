@@ -8,6 +8,8 @@ set -uo pipefail
 # shellcheck source=tests/app-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/app-lib.sh"
 echo "run $RUN, labels hk3t-$Z..."
+# The crew checks run outside a session: drop the leak values of app-lib.
+unset HK3_TEAM HK3_AGENT_ID HK3_AGENT_NAME HK3_ROLE
 
 # Each member records the roster it sees at its start.
 printf '#!/bin/bash\nexec %q crew roster\n' "$HK3" > "$work/roster"
@@ -32,7 +34,7 @@ check "two builder adds give builder and builder-2" \
 check "all members share one space" \
   test "$(for l in tester builder builder-2; do label_of "$(live "$TL--$l")" herdr.space; done | sort -u | wc -l | tr -d ' ')" = 1
 check "a member sees itself live in its roster" \
-  wait_true 5 'grep -q "^You are $TL--builder-2\." "$log/$TL--builder-2.roster"'
+  wait_true 5 'grep -qs "^You are $TL--builder-2\." "$log/$TL--builder-2.roster"'
 
 out="$(hk3 crew roster --team "$T" 2>&1)"; rc=$?
 check "crew roster shows the members live" \
@@ -79,7 +81,7 @@ sed -i '' '/^HK3_HERDR_BACKEND=/d' "$proj/.harmonik-v3/config.env"
 T="${Z}l" TL="hk3t-${Z}l"
 sp_l="spzz${RUN}l$RANDOM"
 tl="$(app_term lead "$sp_l" "tbzz${RUN}l1" "\"$HK3\" session label-here $TL $TL; HK3_AGENT_ID=$TL HK3_AGENT_NAME=$T HK3_ROLE=general \"$HK3\" crew add tester > '$log/lead-add.out' 2>&1; echo rc=\$? >> '$log/lead-add.out'")"
-wait_true 40 grep -q '^rc=' "$log/lead-add.out"
+wait_true 40 grep -qs '^rc=' "$log/lead-add.out"
 check "crew add from a lead in the app exits 0" grep -qx 'rc=0' "$log/lead-add.out"
 grep -qx 'rc=0' "$log/lead-add.out" || sed 's/^/  /' "$log/lead-add.out"
 tm="$(live "$TL--tester")"
