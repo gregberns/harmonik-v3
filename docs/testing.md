@@ -321,6 +321,30 @@ fresh `hk3test` without the fake, with a trusted scratch repo whose
 Clean up from the scratch repo with `hk3 crew stop --all --team alpha` and
 `hk3 session stop <p>-bravo`, then stop and delete `hk3test`.
 
+## Session and crew on the Herdr desktop app
+
+Scripts, each safe beside running agents: every name is unique per run
+(prefix `hk3t`, teams `zz*`), and a script removes only the `hc` terminals
+it made in this run. The window must be open. They need `hc`, `herdr-app`,
+`jq`, `yq` and `git`.
+
+- `tests/session-app.sh`: the session module checks above, on the app
+  backend with the fake claude (start, prompt, refusal, failed launch, stop
+  with `/exit` and the extra Enter, a stuck agent, tabs, label-here, the
+  backend choice). It must end `failed 0`.
+- `tests/crew-app.sh`: crew add, roster, stop and start on the app, and a
+  lead in an app terminal with no backend setting, whose member joins the
+  lead's space.
+- `tests/vm-app.sh <project>`: `HK3_HERDR_MACHINE=vm` with a real Claude.
+  The Mac starts a member on the VM, the member adds a second one from inside
+  the VM, and `crew stop --all` from the Mac ends both. The project must be
+  one that Claude on the VM trusts. It costs two short Claude turns.
+
+After a change to `modules/session/main` or `herdr.sh`, run the terminal
+backend checks of "Session module (herdr)" as well.
+
+Only `modules/session/herdr-app.sh` may run `hc` or `herdr-app` for an agent.
+
 ## Live session
 
 Some behavior shows only in an interactive session: the status line,

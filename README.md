@@ -89,7 +89,9 @@ hk3 session stop oc-alpha--builder                  # Claude exits via /exit, th
 A team is a herdr workspace (`oc-alpha`) and each agent a tab in it. All
 agents share one herdr session: herdr's `default` session, the one plain
 `herdr` opens (set `HK3_HERDR_SESSION` in `.harmonik-v3/config.env` to use
-another). Watch and step in with:
+another). With `HK3_HERDR_BACKEND=app` the agents run in the Herdr desktop
+app instead: a team is a space and each agent a tab in it, and
+`HK3_HERDR_MACHINE=vm` runs them on the `hc` machine `vm`. Watch and step in with:
 
 ```sh
 herdr
