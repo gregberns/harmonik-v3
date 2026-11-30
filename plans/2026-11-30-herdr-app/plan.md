@@ -31,8 +31,8 @@ give the same operations (the list at the top of `herdr.sh`). An unknown value
 stops with an error.
 
 Default: `terminal`, so nothing changes until a project or the operator sets
-`app` in `.harmonik-v3/config.env`. When the switch works, the operator can
-make `app` the default (an open decision, below).
+`app` in `.harmonik-v3/config.env`. Both backends stay first-class (decision
+log, below).
 
 ### The map
 
@@ -155,9 +155,11 @@ Each ticket gets a review by a separate subagent before its commit.
 - The terminal backend checks in `docs/testing.md` run again after ticket 3,
   to prove it still works.
 
-## Open decisions for the operator
+## Decision log
 
-- After ticket 5: make `app` the default backend? Recommendation: yes for this
-  project (`config.env`), keep `terminal` as the hk3 default.
-- When the `sec` team moves from the old Herdr to the app: the operator decides
-  the time, because the move stops and restarts its agents.
+- 2026-11-30, the operator: the plan is approved.
+- 2026-11-30, the operator: support both backends. Both stay first-class.
+  The hk3 default stays `terminal`, and this project does not switch its
+  default to `app`.
+- 2026-11-30, the operator: the `sec` team moves after the app backend works
+  and is tested. The operator moves those sessions. The agent does not.
