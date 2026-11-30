@@ -190,6 +190,10 @@ Each ticket gets a review by a separate subagent before its commit.
   (`evidence/terminal-smoke-run.log`). It found an older bug, fixed:
   `ensure_server` left a shell that held the caller's output pipe, so
   `out="$(hk3 session start ...)"` never returned when it started the server.
+- Ticket 5 (started 2026-11-30): the shared setup moved to
+  `tests/app-lib.sh`; `tests/crew-app.sh` written (crew add/roster/stop,
+  crew start from a crew file, a lead in an app terminal with no backend
+  setting). Not run yet, and `session-app.sh` not re-run after the move.
 - Merge note: the main checkout has an uncommitted change (not this work)
   that waits for the shell prompt before the typed launch (`PROMPT_WAIT`). On
   this branch the typed launch is in `herdr.sh` `open_agent`; that wait goes
