@@ -229,6 +229,21 @@ Each ticket gets a review by a separate subagent before its commit.
 - Ticket 7 (done 2026-11-30): `docs/testing.md` (the app scripts),
   `docs/configuration.md` (`HK3_HERDR_MACHINE`), `docs/architecture.md`,
   `README.md`.
+- Real-agent proofs (2026-11-30): a real Claude on the terminal Herdr
+  (`evidence/real-terminal.sh`) failed: the typed launch line is longer than
+  the 1024 bytes macOS keeps before the shell's line editor starts, with this
+  project's long `config.env` settings. `main` builds the same line, so the
+  bug is older than this branch (the control on `main` hung on the older
+  `ensure_server` pipe bug instead). Fixed here with the prompt wait the
+  other lane wrote, in `herdr.sh` `open_agent`: 6 pass
+  (`evidence/real-terminal-run2.log`). Real-Claude app team on the Mac after
+  the VM change: 12 pass (`evidence/real-team-run2.log`).
+- Whole-diff review (2026-11-30): fixed: app agents drop `HERDR_*` from the
+  core's environment; `docs/testing.md` sets `HK3_HERDR_BACKEND=terminal`
+  for the terminal checks; `docs/architecture.md` covers label-here in the
+  app. Known, not changed: `hk3 new agent` run from inside an agent's shell
+  labels the parent terminal (the terminal Herdr does the same through
+  `HERDR_ENV`). Ticket 3 moved the typed launch into `herdr.sh` after all.
 - Merge note: the main checkout has an uncommitted change (not this work)
   that waits for the shell prompt before the typed launch (`PROMPT_WAIT`). On
   this branch the typed launch is in `herdr.sh` `open_agent`; that wait goes

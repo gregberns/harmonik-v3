@@ -55,7 +55,10 @@ prefix, so it never touches the operator's own tabs.
 runs in. The launcher runs it before claude whenever it runs inside a herdr
 pane (`HERDR_ENV=1`), so an agent started by hand in a tab shows its label.
 It renames the workspace only when that tab is the workspace's only one, and
-it talks to the pane's own herdr server, not `HK3_HERDR_SESSION`.
+it talks to the pane's own herdr server, not `HK3_HERDR_SESSION`. In a
+desktop-app terminal (`HC_TERMINAL_ID`) it labels that `hc` terminal
+(`hk3.label`, `hk3.team`) and names its tab, and its space when the tab is
+the space's only one.
 
 - **Team = workspace, member = tab.** Every agent lives in one herdr session
   (`HK3_HERDR_SESSION`, default herdr's own `default` session). A team is a

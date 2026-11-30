@@ -126,6 +126,9 @@ quote() {
   printf "'%s'" "$out$rest"
 }
 
+# Seconds open_agent waits for a new tab's shell to print its prompt.
+PROMPT_WAIT=10
+
 # open_agent <workspace label> <label> <cwd> <argv...>: open the tab and
 # type the argv into its shell, with && exit so the tab closes when the
 # program exits normally.
@@ -134,6 +137,10 @@ open_agent() {
   shift 3
   open_tab "$ws" "$label" "$cwd" || return 1
   for word in "$@"; do cmd+="${cmd:+ }$(quote "$word")"; done
+  # Until the shell starts its line editor, the terminal keeps at most 1024
+  # typed bytes (macOS MAX_CANON) and drops the rest, Enter included; the
+  # launch line is longer. The prompt shows once the editor runs.
+  wait_output "$label" '\S' "$PROMPT_WAIT" >/dev/null || true
   type_line "$label" "$cmd && exit"
 }
 

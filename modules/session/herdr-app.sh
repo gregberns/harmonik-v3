@@ -146,9 +146,12 @@ open_agent() {
   [[ -n "$space" ]] || space="sp$(_app_rand)"
   shown="$(herdr-app ls 2>/dev/null | jq -r --arg s "$(_app_id "$space")" 'first(.spaces[]? | select(.id == $s) | .id) // empty' 2>/dev/null || true)"
   tab="tb$(_app_rand)"
-  local on=() run=(/usr/bin/env "PATH=$PATH")
+  # The core's environment may carry a terminal Herdr pane's HERDR_* values
+  # (a core started from one): an agent with them would rename that pane.
+  local no_herdr='for v in $(compgen -e); do [[ $v == HERDR_* ]] && unset "$v"; done; exec "$@"'
+  local on=() run=(/usr/bin/env "PATH=$PATH" /bin/bash -c "$no_herdr" hk3-app)
   # On another machine the caller's PATH means nothing: use its login shell's.
-  [[ -z "$MACHINE" ]] || { on=(--on "$MACHINE"); run=(bash -lc 'exec "$@"' hk3-login); }
+  [[ -z "$MACHINE" ]] || { on=(--on "$MACHINE"); run=(bash -lc "$no_herdr" hk3-login); }
   out="$(hc run ${on[@]+"${on[@]}"} --bg --json --keep --no-parent --cwd "$cwd" \
     --label "herdr.space=$space" --label "herdr.tab=$tab" \
     --label "hk3.label=$label" --label "hk3.team=$team" \

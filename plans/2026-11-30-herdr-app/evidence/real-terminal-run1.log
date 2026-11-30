@@ -1,0 +1,11 @@
+herdr session hk3treale3b3, agent oc-zzrte3b3
+  start| hk3: oc-zzrte3b3: no launch output within 30s; see its tab (herdr session attach hk3treale3b3)
+FAIL start exits 0
+FAIL ... in herdr session hk3treale3b3
+PASS session tabs lists it
+FAIL the real Claude ran its first prompt
+  stop| hk3: oc-zzrte3b3 still open after /exit; closing its tab
+  stop| hk3: stopped oc-zzrte3b3
+FAIL stop exits 0 through /exit
+PASS ... tab gone
+passed 2, failed 4

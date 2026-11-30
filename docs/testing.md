@@ -78,7 +78,8 @@ must pass both arguments and export both variables; `hk3 bogus` and
 
 ## Session module (herdr)
 
-Use a throwaway herdr session, `HK3_HERDR_SESSION=hk3test`, never the
+Set `HK3_HERDR_BACKEND=terminal`: without it, a caller in the Herdr desktop
+app gets the app backend. Use a throwaway herdr session, `HK3_HERDR_SESSION=hk3test`, never the
 operator's `default`, and a scratch repo whose `.harmonik-v3/config.env` sets
 `HK3_PROJECT_PREFIX=oc`. Only `modules/session/herdr.sh` may run `herdr`;
 check with `grep -rnw herdr modules scripts lib harmonik-v3 | grep -v '^modules/session/herdr.sh:'`:
@@ -125,7 +126,7 @@ rebuild PATH (a `~/.zprofile` that prepends `~/.local/bin` puts the real
 
 ```sh
 mkdir -p "$zdot"; printf 'export PATH=%q:$PATH\n' "$bin" > "$zdot/.zprofile"
-export ZDOTDIR="$zdot" PATH="$bin:$PATH" FAKE_LOG="$log" HK3_HERDR_SESSION=hk3test
+export ZDOTDIR="$zdot" PATH="$bin:$PATH" FAKE_LOG="$log" HK3_HERDR_SESSION=hk3test HK3_HERDR_BACKEND=terminal
 ```
 
 **Environment check (server).** From that shell, which inside Claude Code
