@@ -16,6 +16,19 @@ printf '#!/bin/bash\nexec %q crew roster\n' "$HK3" > "$work/roster"
 chmod +x "$work/roster"
 
 roster_file() { echo "$proj/.harmonik-v3/teams/$1.yaml"; }
+# is_live_row <roster output> <label>: the label's row says live (not "not live").
+is_live_row() { awk -F'\t' -v l="  $2" '$1 == l && $3 == "live" {f=1} END {exit !f}' <<<"$1"; }
+# one_space <label>...: every label has a live terminal, all in one space id.
+one_space() {
+  local l t ids=""
+  for l in "$@"; do
+    t="$(live "$l")"; [[ -n "$t" ]] || return 1
+    ids+="$(label_of "$t" herdr.space)"$'\n'
+  done
+  [[ "$(grep -v '^$' <<<"$ids" | sort -u | wc -l | tr -d ' ')" == 1 ]]
+}
+# stopped <label>: no terminal of the label, live or finished, is left.
+stopped() { test -z "$(any_term "$1")"; }
 
 # --- crew add / roster / stop from outside a session ----------------------------
 
@@ -31,24 +44,26 @@ check "the roster lists it" grep -q "$TL--tester" "$(roster_file "$T")"
 out="$(hk3 crew add builder --team "$T" 2>&1)" && out="$(hk3 crew add builder --team "$T" 2>&1)"; rc=$?
 check "two builder adds give builder and builder-2" \
   test $rc -eq 0 -a -n "$(live "$TL--builder")" -a -n "$(live "$TL--builder-2")"
-check "all members share one space" \
-  test "$(for l in tester builder builder-2; do label_of "$(live "$TL--$l")" herdr.space; done | sort -u | wc -l | tr -d ' ')" = 1
+check "all members share one space" one_space "$TL--tester" "$TL--builder" "$TL--builder-2"
 check "a member sees itself live in its roster" \
-  wait_true 5 'grep -qs "^You are $TL--builder-2\." "$log/$TL--builder-2.roster"'
+  wait_true 15 'is_live_row "$(cat "$log/$TL--builder-2.roster" 2>/dev/null)" "$TL--builder-2"'
 
 out="$(hk3 crew roster --team "$T" 2>&1)"; rc=$?
 check "crew roster shows the members live" \
-  bash -c 'test "$1" -eq 0 && [[ $(grep -c "$2--.*live" <<<"$3") -ge 3 ]]' _ $rc "$TL" "$out"
+  eval 'test $rc -eq 0 && is_live_row "$out" "$TL--tester" && is_live_row "$out" "$TL--builder" && is_live_row "$out" "$TL--builder-2"'
 [[ $rc -eq 0 ]] || printf '  %s\n' "$out"
 
 out="$(hk3 crew stop builder-2 --team "$T" 2>&1)"; rc=$?
 check "crew stop builder-2 exits 0" test $rc -eq 0
 check "... ends it" wait_gone "$TL--builder-2" 3
-check "... and takes it off the roster" not grep -q "$TL--builder-2" "$(roster_file "$T")"
+check "... through /exit" grep -qx /exit "$log/$TL--builder-2.keys"
+check "... leaves no finished terminal" stopped "$TL--builder-2"
+check "... and takes it off the roster, keeping the others" \
+  eval 'test -f "$(roster_file "$T")" && ! grep -q "$TL--builder-2" "$(roster_file "$T")" && grep -q "$TL--tester" "$(roster_file "$T")" && grep -q "$TL--builder\$" "$(roster_file "$T")"'
 
 out="$(hk3 crew stop --all --team "$T" 2>&1)"; rc=$?
 check "crew stop --all exits 0" test $rc -eq 0
-check "... ends every member" test -z "$(live "$TL--tester")" -a -z "$(live "$TL--builder")"
+check "... ends every member" eval 'wait_gone "$TL--tester" 3 && wait_gone "$TL--builder" 3 && stopped "$TL--tester" && stopped "$TL--builder"'
 check "... deletes the roster" test ! -e "$(roster_file "$T")"
 
 # --- crew start from a crew file --------------------------------------------------
@@ -67,17 +82,22 @@ check "crew start exits 0" test $rc -eq 0
 [[ $rc -eq 0 ]] || printf '  %s\n' "$out"
 check "the lead and both members run" \
   test -n "$(live "$TL")" -a -n "$(live "$TL--tester")" -a -n "$(live "$TL--reviewer")"
-check "... in one space named $TL" \
-  wait_true 3 'test "$(for l in "$TL" "$TL--tester" "$TL--reviewer"; do space_name "$(label_of "$(live "$l")" herdr.space)"; done | sort -u)" = "$TL"'
+check "... in one space" one_space "$TL" "$TL--tester" "$TL--reviewer"
+check "... named $TL" wait_true 3 'test "$(space_name "$(label_of "$(live "$TL")" herdr.space)")" = "$TL"'
+r="$(roster_file "$T")"
+check "the roster names the crew, the lead and both roles" \
+  eval 'grep -q "crew: zzcrew" "$r" && grep -q "label: $TL\$" "$r" && grep -q "role: tester" "$r" && grep -q "role: reviewer" "$r"'
 out="$(hk3 crew stop --all --team "$T" 2>&1)"; rc=$?
 check "crew stop --all ends the crew" \
-  test $rc -eq 0 -a -z "$(live "$TL")" -a -z "$(live "$TL--tester")" -a -z "$(live "$TL--reviewer")"
+  eval 'test $rc -eq 0 && wait_gone "$TL" 3 && wait_gone "$TL--tester" 3 && wait_gone "$TL--reviewer" 3'
+check "... and deletes the roster" test ! -e "$r"
 
 # --- A team lead in an app terminal, no backend setting -----------------------------
 # The project does not set a backend: the lead's members join the lead's
 # own Herdr (the app) and its space.
 
-sed -i '' '/^HK3_HERDR_BACKEND=/d' "$proj/.harmonik-v3/config.env"
+grep -v '^HK3_HERDR_BACKEND=' "$proj/.harmonik-v3/config.env" > "$work/config.env"
+mv "$work/config.env" "$proj/.harmonik-v3/config.env"
 T="${Z}l" TL="hk3t-${Z}l"
 sp_l="spzz${RUN}l$RANDOM"
 tl="$(app_term lead "$sp_l" "tbzz${RUN}l1" "\"$HK3\" session label-here $TL $TL; HK3_AGENT_ID=$TL HK3_AGENT_NAME=$T HK3_ROLE=general \"$HK3\" crew add tester > '$log/lead-add.out' 2>&1; echo rc=\$? >> '$log/lead-add.out'")"
@@ -88,7 +108,12 @@ tm="$(live "$TL--tester")"
 check "the member runs in the app" test -n "$tm"
 check "... in the lead's space" test "$(label_of "$tm" herdr.space)" = "$sp_l"
 check "... and the space keeps the lead's name" test "$(space_name "$sp_l")" = "$TL"
-hk3 session stop "$TL--tester" >/dev/null 2>&1
+check "the app shows both tabs in the lead's space" wait_true 3 'test "$(space_tabs "$sp_l")" = 2'
+check "the roster lists the lead and the member" \
+  eval 'grep -q "label: $TL\$" "$(roster_file "$T")" && grep -q "label: $TL--tester\$" "$(roster_file "$T")"'
+# The test shell is outside the app, and config.env no longer sets a backend.
+HK3_HERDR_BACKEND=app hk3 session stop "$TL--tester" >/dev/null 2>&1; rc=$?
+check "session stop of the member (app backend) exits 0 and ends it" eval 'test $rc -eq 0 && wait_gone "$TL--tester" 3'
 drop "$tl"
 
 echo "passed $pass, failed $fail"

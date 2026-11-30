@@ -143,10 +143,13 @@ wait_true() {
 envfile() { wait_file "$log/$1.env" 3; cat "$log/$1.env" 2>/dev/null; }
 keys() { cat "$log/$1.keys" 2>/dev/null; }
 # app_term <name> <space id> <tab id> <script>: a terminal like one the
-# operator starts in the app, running <script> with hk3 on PATH.
+# operator starts in the app, running <script> with hk3 on PATH. The core's
+# environment is not the test's: clear any hk3 or herdr value it carries, so
+# HERDR_ENV can never send the script's hk3 to the operator's terminal Herdr.
 app_term() {
   hc run --bg --json --no-parent --cwd "$proj" --label "hk3t.test=$RUN" \
     --label "herdr.space=$2" --label "herdr.tab=$3" -- \
-    /bin/bash -c "export PATH='$PATH' HK3_PROJECT_DIR='$proj'; $4; sleep 300" | jq -r .address
+    /bin/bash -c "for v in \$(compgen -e | grep -E '^(HK3_|KEEPER_|HERDR_)'); do unset \$v; done
+      export PATH='$PATH' HK3_PROJECT_DIR='$proj' HK3_HERDR_SESSION=hk3test; $4; sleep 300" | jq -r .address
 }
 
