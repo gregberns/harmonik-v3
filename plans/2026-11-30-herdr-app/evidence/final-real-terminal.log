@@ -1,0 +1,10 @@
+herdr session hk3trealefaa, agent oc-zzrtefaa
+  start| hk3: started oc-zzrtefaa in herdr session hk3trealefaa, workspace oc-zzrtefaa
+PASS start exits 0
+PASS ... in herdr session hk3trealefaa
+PASS session tabs lists it
+PASS the real Claude ran its first prompt
+  stop| hk3: stopped oc-zzrtefaa
+PASS stop exits 0 through /exit
+PASS ... tab gone
+passed 6, failed 0

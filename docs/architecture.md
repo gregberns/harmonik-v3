@@ -55,7 +55,10 @@ prefix, so it never touches the operator's own tabs.
 runs in. The launcher runs it before claude whenever it runs inside a herdr
 pane (`HERDR_ENV=1`), so an agent started by hand in a tab shows its label.
 It renames the workspace only when that tab is the workspace's only one, and
-it talks to the pane's own herdr server, not `HK3_HERDR_SESSION`.
+it talks to the pane's own herdr server, not `HK3_HERDR_SESSION`. In a
+desktop-app terminal (`HC_TERMINAL_ID`) it labels that `hc` terminal
+(`hk3.label`, `hk3.team`) and names its tab, and its space when the tab is
+the space's only one.
 
 - **Team = workspace, member = tab.** Every agent lives in one herdr session
   (`HK3_HERDR_SESSION`, default herdr's own `default` session). A team is a
@@ -64,6 +67,15 @@ it talks to the pane's own herdr server, not `HK3_HERDR_SESSION`.
   which is also the team label if it grows a team. The first agent in a new
   workspace takes its root tab, so there is no stray empty tab. The project
   prefix is required so labels from different projects never collide.
+- **Two backends.** `HK3_HERDR_BACKEND` picks the adapter: `terminal`
+  (`modules/session/herdr.sh`, the herdr terminal app) or `app`
+  (`modules/session/herdr-app.sh`, the Herdr desktop app). Not set, hk3 uses
+  the Herdr it runs in: `HERDR_ENV=1` is the terminal app, `HC_TERMINAL_ID`
+  the desktop app, anything else the terminal app. In the app a team is a
+  space and an agent a tab; an agent is one `hc` terminal found by its
+  `hk3.label` label, its team by `hk3.team`. `hc run` gives the agent the
+  core's environment, so the launch passes the caller's `PATH` and the hk3
+  settings. `HK3_HERDR_MACHINE` runs the agents on another `hc` machine.
 - **One adapter.** `modules/session/herdr.sh` holds every herdr call behind
   a few label-based operations (ensure server, open tab, type a line, send
   keys, wait for output, list and close tabs). herdr ids, JSON and flags stay

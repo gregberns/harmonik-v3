@@ -78,7 +78,8 @@ must pass both arguments and export both variables; `hk3 bogus` and
 
 ## Session module (herdr)
 
-Use a throwaway herdr session, `HK3_HERDR_SESSION=hk3test`, never the
+Set `HK3_HERDR_BACKEND=terminal`: without it, a caller in the Herdr desktop
+app gets the app backend. Use a throwaway herdr session, `HK3_HERDR_SESSION=hk3test`, never the
 operator's `default`, and a scratch repo whose `.harmonik-v3/config.env` sets
 `HK3_PROJECT_PREFIX=oc`. Only `modules/session/herdr.sh` may run `herdr`;
 check with `grep -rnw herdr modules scripts lib harmonik-v3 | grep -v '^modules/session/herdr.sh:'`:
@@ -125,7 +126,7 @@ rebuild PATH (a `~/.zprofile` that prepends `~/.local/bin` puts the real
 
 ```sh
 mkdir -p "$zdot"; printf 'export PATH=%q:$PATH\n' "$bin" > "$zdot/.zprofile"
-export ZDOTDIR="$zdot" PATH="$bin:$PATH" FAKE_LOG="$log" HK3_HERDR_SESSION=hk3test
+export ZDOTDIR="$zdot" PATH="$bin:$PATH" FAKE_LOG="$log" HK3_HERDR_SESSION=hk3test HK3_HERDR_BACKEND=terminal
 ```
 
 **Environment check (server).** From that shell, which inside Claude Code
@@ -320,6 +321,30 @@ fresh `hk3test` without the fake, with a trusted scratch repo whose
 
 Clean up from the scratch repo with `hk3 crew stop --all --team alpha` and
 `hk3 session stop <p>-bravo`, then stop and delete `hk3test`.
+
+## Session and crew on the Herdr desktop app
+
+Scripts, each safe beside running agents: every name is unique per run
+(prefix `hk3t`, teams `zz*`), and a script removes only the `hc` terminals
+it made in this run. The window must be open. They need `hc`, `herdr-app`,
+`jq`, `yq` and `git`.
+
+- `tests/session-app.sh`: the session module checks above, on the app
+  backend with the fake claude (start, prompt, refusal, failed launch, stop
+  with `/exit` and the extra Enter, a stuck agent, tabs, label-here, the
+  backend choice). It must end `failed 0`.
+- `tests/crew-app.sh`: crew add, roster, stop and start on the app, and a
+  lead in an app terminal with no backend setting, whose member joins the
+  lead's space.
+- `tests/vm-app.sh <project>`: `HK3_HERDR_MACHINE=vm` with a real Claude.
+  The Mac starts a member on the VM, the member adds a second one from inside
+  the VM, and `crew stop --all` from the Mac ends both. The project must be
+  one that Claude on the VM trusts. It costs two short Claude turns.
+
+After a change to `modules/session/main` or `herdr.sh`, run the terminal
+backend checks of "Session module (herdr)" as well.
+
+Only `modules/session/herdr-app.sh` may run `hc` or `herdr-app` for an agent.
 
 ## Live session
 

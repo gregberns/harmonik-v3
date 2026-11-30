@@ -94,6 +94,8 @@ members:
 | `HK3_CLAUDE_SKIP_PERMISSIONS` | `1` | Pass `--dangerously-skip-permissions`. |
 | `HK3_CLAUDE_REMOTE_CONTROL` | `0` | Pass `--remote-control`. |
 | `HK3_STATUSLINE_INNER` | found at launch | Status line command shown after the agent label. |
+| `HK3_HERDR_BACKEND` | the caller's Herdr | Where `hk3 session` and `hk3 crew` run agents: `terminal` (the herdr terminal app) or `app` (the Herdr desktop app, through herdr-core `hc`). Not set: `terminal` in a herdr pane, `app` in a desktop-app terminal, else `terminal`. |
+| `HK3_HERDR_MACHINE` | (this computer) | App backend only: the `hc` machine (`hc machine ls`) that runs the agents, for example `vm`. The project and hk3 must have the same path there (a Lima VM mounts `~/dev`). Each agent hk3 starts gets it empty, because its own machine is local to it. |
 | `HK3_HERDR_SESSION` | `default` | herdr session that `hk3 session` runs every agent in. `default` is the one plain `herdr` opens. |
 
 `hk3 session` and `hk3 crew` commands refuse to run without `HK3_PROJECT_PREFIX`, so

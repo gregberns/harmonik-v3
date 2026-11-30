@@ -1,0 +1,51 @@
+run 4865, labels hk3t-zz4865...
+FAIL crew add tester --team zz4865a exits 0
+  hk3: you are on team leak; crew commands from inside a session work only on your own team
+FAIL the member runs in the app
+FAIL ... in space hk3t-zz4865a
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/proj/.harmonik-v3/teams/zz4865a.yaml: No such file or directory
+FAIL the roster lists it
+FAIL two builder adds give builder and builder-2
+FAIL all members share one space
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/hk3t-zz4865a--builder-2.roster: No such file or directory
+FAIL a member sees itself live in its roster
+FAIL crew roster shows the members live
+  hk3: you are on team leak; crew commands from inside a session work only on your own team
+FAIL crew stop builder-2 exits 0
+PASS ... ends it
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/proj/.harmonik-v3/teams/zz4865a.yaml: No such file or directory
+PASS ... and takes it off the roster
+FAIL crew stop --all exits 0
+PASS ... ends every member
+PASS ... deletes the roster
+FAIL crew start exits 0
+  hk3: you are on team leak; crew commands from inside a session work only on your own team
+FAIL the lead and both members run
+FAIL ... in one space named hk3t-zz4865s
+FAIL crew stop --all ends the crew
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/lead-add.out: No such file or directory
+grep: /private/var/folders/0_/pf_91bpn50jdmb6gp9t8w7hh0000gp/T/hk3t-app.OWiYc8/log/lead-add.out: No such file or directory
+PASS crew add from a lead in the app exits 0
+PASS the member runs in the app
+PASS ... in the lead's space
+PASS ... and the space keeps the lead's name
+passed 8, failed 14

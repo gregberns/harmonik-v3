@@ -1,0 +1,26 @@
+team zzrealc410 (oc-zzrealc410), hk3 /Users/greg.berns/dev/harmonik-v3.worktrees/herdr-app
+hk3: started oc-zzrealc410--a in the Herdr app, space oc-zzrealc410
+hk3: added oc-zzrealc410--a (general) to team zzrealc410
+hk3: started oc-zzrealc410--b in the Herdr app, space oc-zzrealc410
+hk3: added oc-zzrealc410--b (general) to team zzrealc410
+PASS both adds exit 0
+PASS both run in the app
+PASS ... in one space
+PASS ... named oc-zzrealc410
+PASS a shows Claude
+PASS b shows Claude
+PASS b ran hk3 crew roster from inside
+  roster| You are oc-zzrealc410--b.
+  roster| Team zzrealc410 (team label oc-zzrealc410), roster /Users/greg.berns/dev/omatic-system-plan/.harmonik-v3/teams/zzrealc410.yaml
+  roster| Members (label, role, live herdr tab, responsibility):
+  roster|   oc-zzrealc410--a	general	live	General-purpose agent with the base config only.
+  roster|   oc-zzrealc410--b	general	live	General-purpose agent with the base config only.
+  stop| hk3: stopped oc-zzrealc410--a
+  stop| hk3: stopped oc-zzrealc410--b
+  stop| hk3: team zzrealc410 stopped; roster deleted
+PASS crew stop --all exits 0
+PASS ... through /exit, no forced close
+PASS ... both gone
+PASS ... roster deleted
+PASS ... space gone
+passed 12, failed 0

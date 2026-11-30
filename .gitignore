@@ -10,3 +10,4 @@ HANDOFF.md
 
 # Project config/build when hk3 runs against this repo itself
 .harmonik-v3/
+/.hk3t-vm.*
