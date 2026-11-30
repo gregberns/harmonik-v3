@@ -113,11 +113,19 @@ drop() {
   for _ in $(seq 1 20); do [[ "$(state_of "$1")" == live ]] || break; sleep 0.25; done
   hc rm "$1" >/dev/null 2>&1 || true
 }
+# A check that falls back to the terminal backend starts herdr session
+# hk3test; remove it at the end when this run made it.
+had_hk3test=0
+herdr session list 2>/dev/null | grep -q '^hk3test ' && had_hk3test=1
 cleanup() {
   local t
   # Background starts may still make terminals: wait for them first.
   wait 2>/dev/null
   for t in $(terms_all); do ours "$t" && drop "$t"; done
+  if [[ $had_hk3test == 0 ]]; then
+    herdr session stop hk3test >/dev/null 2>&1
+    herdr session delete hk3test >/dev/null 2>&1
+  fi
   rm -rf "$work"
 }
 trap cleanup EXIT

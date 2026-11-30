@@ -1,0 +1,24 @@
+team zzvme2a6 (oc-zzvme2a6) on vm, hk3 /Users/greg.berns/dev/harmonik-v3.worktrees/herdr-app
+  add| hk3: started oc-zzvme2a6--a in the Herdr app, space oc-zzvme2a6
+  add| hk3: added oc-zzvme2a6--a (general) to team zzvme2a6
+PASS crew add a exits 0
+FAIL a runs on vm
+FAIL the app shows a's space vm/sp8395827f4c7cacce named oc-zzvme2a6, tab oc-zzvme2a6--a
+PASS a shows Claude
+PASS a added b from inside vm
+  a| hk3: started oc-zzvme2a6--b in the Herdr app, space oc-zzvme2a6
+  a| hk3: added oc-zzvme2a6--b (general) to team zzvme2a6
+  a| rc=0
+PASS ... exit 0
+FAIL b runs on vm
+PASS ... in a's space
+FAIL the app shows b's tab in that space
+  stop| hk3: stopped oc-zzvme2a6--a
+  stop| hk3: stopped oc-zzvme2a6--b
+  stop| hk3: team zzvme2a6 stopped; roster deleted
+PASS crew stop --all from the Mac exits 0
+PASS ... through /exit
+PASS ... both gone, no finished terminal left
+PASS ... space gone
+PASS ... roster deleted
+passed 10, failed 4

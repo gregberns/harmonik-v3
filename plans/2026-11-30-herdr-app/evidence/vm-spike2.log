@@ -1,0 +1,14 @@
+T=vm/t7
+app: {"id":"vm/sp5e5f2a5e5f2a","name":"tmp","tabs":["vm/tb5e5f2a5e5f2a"]} (after 3 polls)
+{
+  "ok": true
+}
+
+{
+  "ok": true
+}
+
+{"name":"zz-hk3t-zzvm5e5f2a","tabs":["hk3t-zzvm5e5f2a"]}
+{"state":"finished","exit_code":0}
+space left: 0
+{"removed":"vm/t7"}

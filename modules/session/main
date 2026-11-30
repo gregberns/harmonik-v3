@@ -112,9 +112,12 @@ launch_argv() {
   local name
   printf '%s\n' /bin/bash -c "$LAUNCH_SCRIPT" hk3-launch "$SCRUB_RE"
   for name in $(compgen -e | grep -E '^(HK3|KEEPER)_' | sort); do
-    [[ "$name" =~ $PER_AGENT_RE ]] && continue
+    [[ "$name" =~ $PER_AGENT_RE || "$name" == HK3_HERDR_MACHINE ]] && continue
     printf '%s\n' "$name=${!name}"
   done
+  # The agent runs on the machine named here, so for it that machine is
+  # local; empty beats the project's config.env (load_settings).
+  printf '%s\n' HK3_HERDR_MACHINE=
   printf '%s\n' -- "$ROOT/harmonik-v3" "$@"
 }
 

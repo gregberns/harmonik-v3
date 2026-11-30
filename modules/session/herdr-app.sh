@@ -13,7 +13,17 @@
 # hc run gives a program the core's environment, not the caller's, so
 # open_agent passes the caller's PATH; the launch passes the settings.
 #
-# Requires hc, herdr-app and jq.
+# HK3_HERDR_MACHINE=<m> (hc machine ls) runs the agents on machine <m>: hc run
+# --on <m>, through a login shell so the machine's own PATH finds hk3 and
+# claude. The project and hk3 must have the same path there (a Lima VM mounts
+# ~/dev). Addresses are <m>/tN, and the app shows that machine's spaces and
+# tabs as <m>/<id> (the labels hold the bare id). An agent runs on its own
+# machine, so the launch gives it HK3_HERDR_MACHINE empty (session/main).
+#
+# Requires hc and jq. Without herdr-app (an agent's hk3 on the VM, where only
+# hc runs) the agents still start in their team's space; only the window
+# names are skipped, so a new tab shows its number.
+MACHINE="${HK3_HERDR_MACHINE:-}"
 
 # Lines of history hc read returns above the screen: Claude's own screen
 # can push the launch line off the visible part.
@@ -24,6 +34,15 @@ _app_read() { hc read --lines "$READ_LINES" "$1" 2>/dev/null || true; }
 
 _app_rand() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
+# _app_id <id>: the window's id of a space or tab of MACHINE.
+_app_id() { echo "${MACHINE:+$MACHINE/}$1"; }
+
+# _app_window: true when herdr-app runs here.
+_app_window() { command -v herdr-app >/dev/null; }
+
+# jq filter: the terminals of MACHINE (local addresses have no machine/).
+_APP_ON='select(if $m == "" then (.address | contains("/") | not) else (.address | startswith($m + "/")) end)'
+
 # _app_get <t> <key>: the value of one label of terminal <t>, or nothing.
 _app_get() {
   hc get "$1" --json 2>/dev/null | jq -r --arg k "$2" '.labels[$k] // empty' 2>/dev/null || true
@@ -32,20 +51,20 @@ _app_get() {
 # _app_live <label>: the live terminal with hk3.label=<label>, or nothing.
 _app_live() {
   hc ls --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r 'first(.terminals[]?.address) // empty' 2>/dev/null || true
+    jq -r --arg m "$MACHINE" "first(.terminals[]? | $_APP_ON | .address) // empty" 2>/dev/null || true
 }
 
 # _app_term <label>: the live terminal with the label, else the last finished
 # one (its output stays readable).
 _app_term() {
   hc ls --all --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r '[.terminals[]?] | ((map(select(.state == "live")) | first) // last) | .address // empty' 2>/dev/null || true
+    jq -r --arg m "$MACHINE" "[.terminals[]? | $_APP_ON] | ((map(select(.state == \"live\")) | first) // last) | .address // empty" 2>/dev/null || true
 }
 
 # _app_finished <label>: every finished terminal with the label.
 _app_finished() {
   hc ls --all --json --label "hk3.label=$1" 2>/dev/null |
-    jq -r '.terminals[]? | select(.state != "live") | .address' 2>/dev/null || true
+    jq -r --arg m "$MACHINE" ".terminals[]? | $_APP_ON | select(.state != \"live\") | .address" 2>/dev/null || true
 }
 
 # _app_ended <t> <seconds>: wait until terminal <t> is no longer live.
@@ -74,6 +93,7 @@ _app_do() {
 # second. A failed rename is a warning: the agent runs either way.
 _app_rename() {
   local i
+  _app_window || return 0
   for i in 1 2 3 4; do
     herdr-app do "$1" --id "$2" --name "$3" >/dev/null 2>&1 && return 0
     sleep 0.25
@@ -85,14 +105,15 @@ _app_rename() {
 
 ensure_server() {
   command -v hc >/dev/null || die "hc (herdr-core) not found on PATH"
-  command -v herdr-app >/dev/null || die "herdr-app not found on PATH"
+  _app_window ||
+    echo "hk3: note: herdr-app is not on this machine; the agent starts in its team's space, and its tab shows a number, not its label" >&2
 }
 
-# tab_labels: the hk3.label of every live terminal (hc ls shows no labels,
-# so each terminal is read).
+# tab_labels: the hk3.label of every live terminal on MACHINE (hc ls shows
+# no labels, so each terminal is read).
 tab_labels() {
   local t
-  for t in $(hc ls --json 2>/dev/null | jq -r '.terminals[]?.address' 2>/dev/null); do
+  for t in $(hc ls --json 2>/dev/null | jq -r --arg m "$MACHINE" ".terminals[]? | $_APP_ON | .address" 2>/dev/null); do
     _app_get "$t" hk3.label
   done | grep -v '^$' || true
 }
@@ -109,20 +130,25 @@ open_agent() {
   # A finished terminal of a stopped or failed agent would answer
   # wait_output for the new one.
   for t in $(_app_finished "$label"); do hc rm "$t" >/dev/null 2>&1 || true; done
-  t="$(hc ls --json --label "hk3.team=$team" 2>/dev/null | jq -r 'first(.terminals[]?.address) // empty' 2>/dev/null || true)"
+  # A space belongs to one machine: join a member on MACHINE only.
+  t="$(hc ls --json --label "hk3.team=$team" 2>/dev/null |
+    jq -r --arg m "$MACHINE" "first(.terminals[]? | $_APP_ON | .address) // empty" 2>/dev/null || true)"
   [[ -n "$t" ]] && space="$(_app_get "$t" herdr.space)"
   [[ -n "$space" ]] || space="sp$(_app_rand)"
-  shown="$(herdr-app ls 2>/dev/null | jq -r --arg s "$space" 'first(.spaces[]? | select(.id == $s) | .id) // empty' 2>/dev/null || true)"
+  shown="$(herdr-app ls 2>/dev/null | jq -r --arg s "$(_app_id "$space")" 'first(.spaces[]? | select(.id == $s) | .id) // empty' 2>/dev/null || true)"
   tab="tb$(_app_rand)"
-  out="$(hc run --bg --json --keep --no-parent --cwd "$cwd" \
+  local on=() run=(/usr/bin/env "PATH=$PATH")
+  # On another machine the caller's PATH means nothing: use its login shell's.
+  [[ -z "$MACHINE" ]] || { on=(--on "$MACHINE"); run=(bash -lc 'exec "$@"' hk3-login); }
+  out="$(hc run ${on[@]+"${on[@]}"} --bg --json --keep --no-parent --cwd "$cwd" \
     --label "herdr.space=$space" --label "herdr.tab=$tab" \
     --label "hk3.label=$label" --label "hk3.team=$team" \
-    -- /usr/bin/env "PATH=$PATH" "$@" 2>&1)" || { echo "hk3: hc run: $out" >&2; return 1; }
-  _app_rename tab.rename "$tab" "$label"
+    -- "${run[@]}" "$@" 2>&1)" || { echo "hk3: hc run: $out" >&2; return 1; }
+  _app_rename tab.rename "$(_app_id "$tab")" "$label"
   # Name only a space the window did not show before: a new one, or one whose
   # last member closed it since the lookup (hc then made a new, unnamed
   # space with the same id). A space the window shows keeps its name.
-  [[ -n "$shown" ]] || _app_rename space.rename "$space" "$team"
+  [[ -n "$shown" ]] || _app_rename space.rename "$(_app_id "$space")" "$team"
 }
 
 type_line() {
@@ -178,7 +204,7 @@ close_tab() {
   t="$(_app_live "$1")"
   [[ -n "$t" ]] || return 0
   tab="$(_app_get "$t" herdr.tab)"
-  [[ -n "$tab" ]] && _app_do tab.close --id "$tab" --confirmed true 2>/dev/null && _app_ended "$t" 2 && return 0
+  [[ -n "$tab" ]] && _app_window && _app_do tab.close --id "$(_app_id "$tab")" --confirmed true 2>/dev/null && _app_ended "$t" 2 && return 0
   hc kill "$t" >/dev/null 2>&1 || true
   _app_ended "$t" 2 || { echo "hk3: hc kill $t: still running" >&2; return 1; }
 }
@@ -190,11 +216,11 @@ forget_tab() {
 }
 
 view_hint() {
-  echo "the Herdr app (herdr-app), one space per team"
+  echo "the Herdr app (herdr-app), one space per team${MACHINE:+, machine $MACHINE}"
 }
-where_text() { echo "the Herdr app"; }
+where_text() { echo "the Herdr app${MACHINE:+ on machine $MACHINE}"; }
 team_word() { echo space; }
-lock_name() { echo app; }
+lock_name() { echo "app${MACHINE:+-$MACHINE}"; }
 
 # label_here <label> <team label>: label the hc terminal this process runs in
 # (HC_TERMINAL_ID), name its tab, and its space too when that tab is the
@@ -207,7 +233,7 @@ label_here() {
   tab="$(_app_get "$t" herdr.tab)"
   space="$(_app_get "$t" herdr.space)"
   # A terminal outside the app's spaces has no tab to name.
-  [[ -n "$tab" && -n "$space" ]] || return 0
+  [[ -n "$tab" && -n "$space" ]] && _app_window || return 0
   _app_rename tab.rename "$tab" "$1"
   tabs="$(herdr-app ls 2>/dev/null |
     jq --arg s "$space" '[.spaces[] | select(.id == $s) | .tabs[]] | length' 2>/dev/null || true)"
