@@ -190,10 +190,23 @@ Each ticket gets a review by a separate subagent before its commit.
   (`evidence/terminal-smoke-run.log`). It found an older bug, fixed:
   `ensure_server` left a shell that held the caller's output pipe, so
   `out="$(hk3 session start ...)"` never returned when it started the server.
-- Ticket 5 (started 2026-11-30): the shared setup moved to
-  `tests/app-lib.sh`; `tests/crew-app.sh` written (crew add/roster/stop,
-  crew start from a crew file, a lead in an app terminal with no backend
-  setting). Not run yet, and `session-app.sh` not re-run after the move.
+- Ticket 5 (done 2026-11-30): the shared setup moved to `tests/app-lib.sh`.
+  `tests/crew-app.sh` covers crew add/roster/stop, crew start from a crew
+  file, and a lead in an app terminal with no backend setting, whose member
+  joins the lead's space. Reviewed by a subagent; findings fixed (checks
+  that passed with members missing or "not live", space compared by id, roster
+  contents, `/exit` in the keys, the lead terminal's environment cleared of
+  hk3 and herdr values so `HERDR_ENV` from the core can never reach the
+  operator's terminal Herdr). Results: `crew-app.sh` 30 pass
+  (`evidence/crew-app-run3.log`), `session-app.sh` 63 pass
+  (`evidence/session-app-run4.log`).
+- Real Claude (2026-11-30): `evidence/real-team.sh`, a throwaway team of two
+  in a trusted project: one space, a member ran `hk3 crew roster` from inside
+  and saw both live, `crew stop --all` ended both through `/exit`. 12 pass
+  (`evidence/real-team-run1.log`).
+- Known, not changed (test review): the start lock is per machine for the
+  app backend and waits 10 s, so many parallel starts can time out; a Ctrl-C
+  during `hc run --bg` can leave one test terminal behind.
 - Merge note: the main checkout has an uncommitted change (not this work)
   that waits for the shell prompt before the typed launch (`PROMPT_WAIT`). On
   this branch the typed launch is in `herdr.sh` `open_agent`; that wait goes
