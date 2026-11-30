@@ -41,7 +41,7 @@ make `app` the default (an open decision, below).
 | team | workspace, label `<team label>` | space, name `<team label>` |
 | member | tab, label `<label>` | tab, name `<label>`, one terminal |
 | find a member | `tab list`, match the label | `hc ls --label hk3.label=<label>` |
-| start | `tab create`, then type the launch | `space.new` or `tab.new` with `argv` = the launch |
+| start | `tab create`, then type the launch | `hc run --bg --keep` with labels `herdr.space`, `herdr.tab`, `hk3.label`; then `tab.rename` (and `space.rename` for a new space) |
 | type, keys | `pane run`, `pane send-keys` | `hc send`, `hc keys` |
 | wait for output | `pane wait-output --regex` | `hc read`, polled (see below) |
 | close | `tab close` | `herdr-app do tab.close --confirmed` |
@@ -53,33 +53,36 @@ The tab name is set to the label so the window shows it.
 
 ### Start
 
-1. Find the space whose name is the team label (`herdr-app ls`).
-2. No space: `herdr-app do space.new --name <team label> --tab <label>
-   --folder <project dir> --argv <launch> --focus false`. A space exists:
-   `herdr-app do tab.new --space <id> --name <label> --folder <project dir>
-   --argv <launch> --focus false`.
-3. Read the terminal address from the reply and set `hk3.label=<label>` on it
-   with `hc label`.
-4. Wait for the launch line, as today.
+Measured in the spike (`spike-results.md`): an argv given to `space.new` or
+`tab.new` runs inside a login shell that stays after the agent exits. `hc run`
+with the app's labels runs the argv directly, and the tab closes when it exits,
+as in the terminal Herdr. So start uses `hc run`:
 
-The launch is the argv `["bash","-c",<launch command>]`, not text typed into a
-shell. So the 1024-byte typed-line limit (`PROMPT_WAIT`) does not apply here.
+1. Find the team's space: a live terminal with `hk3.team=<team label>` gives
+   its `herdr.space` id. No such terminal: a new id, `sp<random hex>`.
+2. `hc run --bg --json --keep --no-parent --cwd <project dir>
+   --label herdr.space=<id> --label herdr.tab=tb<random hex>
+   --label hk3.label=<label> --label hk3.team=<team label>
+   -- /bin/bash -c <launch script> …` (the launch argv of today, without `&& exit`).
+3. `herdr-app do tab.rename` to the label, and `space.rename` to the team label
+   for a new space. A failed rename is a warning: the agent still runs.
+4. Wait for the launch line by polling `hc read`. On `launch failed`, or when
+   the terminal finished, print its last lines in the error and `hc rm` it. The
+   tab is already gone, unlike in the terminal Herdr, so the error goes to the
+   caller instead.
+
+There is no typed line, so the 1024-byte limit (`PROMPT_WAIT`) does not apply.
 
 The `--machine` choice: a project's `config.env` can set `HK3_HERDR_MACHINE`
-(for example `vm`). On another machine the argv is
-`["bash","-lc",<launch command>]`, so PATH has hk3 and claude (the operator's
-VM notes). The default is this computer.
+(for example `vm`). Then `hc run --on vm`, terminal addresses `vm/tN`, and the
+argv `["bash","-lc",…]` so PATH has hk3 and claude (the operator's VM notes).
+The default is this computer.
 
 ### Stop
 
-The same steps as today: ctrl+c, `/exit`, an extra Enter after 2 s, then close
-after 5 s. The app runs an argv agent inside a login shell that stays after
-the program ends (`zsh -lic "$@"; exec zsh -li`, seen on terminal t2). So after
-Claude exits, the tab does not close by itself. The app backend therefore
-waits for the agent to leave (the terminal foreground is no longer `claude`, or
-the terminal ended), and then always closes the tab. This must be measured in
-ticket 1: if `space.new --argv` with our own `bash -c` argv is not wrapped,
-the tab closes as in the terminal Herdr.
+The same steps as today: `hc keys ctrl+c`, `hc send /exit`, an extra Enter
+after 2 s, then `herdr-app do tab.close --confirmed true` after 5 s. The tab
+closes by itself when Claude exits, as in the terminal Herdr.
 
 ### Tabs
 
@@ -92,8 +95,8 @@ label (made by hand) is not listed, as today.
 `hc wait --output` matches plain text, not a regex, and only output printed
 after the wait started. start needs a regex over output that may already be
 there. So the app backend polls `hc read <t>` every 0.25 s and matches the
-regex line by line, until the timeout. Ticket 1 checks whether `hc read` gives
-the full history of a short-lived terminal.
+regex line by line, until the timeout. `hc read` also reads a finished
+terminal (spike fact 5).
 
 ### label-here
 
@@ -108,7 +111,9 @@ starts with `space.new --argv '["hk3","resume",...]'` visible to
 
 The start lock is per backend: `/tmp/hk3-<uid>-session-app.lock` for the app.
 
-## What hk3 needs from the app (ticket 1 measures each one)
+## What hk3 needs from the app
+
+Ticket 1 measured these on 2026-11-30: `spike-results.md`. Items 3 (window closed) and 7 (`vm`) are still open.
 
 1. `space.new` and `tab.new` with `--focus false` return the new terminal
    address, and the space and tab ids.
@@ -127,7 +132,7 @@ The start lock is per backend: `/tmp/hk3-<uid>-session-app.lock` for the app.
 
 | # | Ticket | Blocked by |
 |---|---|---|
-| 1 | Spike: measure the seven facts above with throwaway names; write `spike-results.md` | none |
+| 1 | Spike: measure the seven facts above with throwaway names; write `spike-results.md` (done 2026-11-30: go) | none |
 | 2 | Tests first: an app-backend check script, `tests/session-app.sh`, that runs the behavior list of `docs/testing.md` ("Session module") against the app with a fake claude; it fails now | 1 |
 | 3 | Backend switch in `modules/session/main`; `herdr.sh` unchanged | 2 |
 | 4 | `modules/session/herdr-app.sh`: every operation; the script from ticket 2 passes | 3 |
